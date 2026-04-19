@@ -1,0 +1,46 @@
+name: TrustDiff PR Verification
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  trustdiff:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore trust history
+        uses: actions/cache@v4
+        with:
+          path: data/trust_history.json
+          key: trust-history-${{ github.repository }}
+          restore-keys: trust-history-
+
+      - name: Run TrustDiff
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python -m src.main
+
+      - name: Save trust history
+        uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: data/trust_history.json
+          key: trust-history-${{ github.repository }}-${{ github.run_id }}
